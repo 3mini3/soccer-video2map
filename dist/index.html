@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="放送映像の推論結果を俯瞰ピッチで再生">
+  <title>Broadcast Replay</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-content">
+      <a class="brand" href="./" aria-label="Broadcast Replay ホーム">
+        <span class="brand-mark" aria-hidden="true"><span></span></span>
+        Broadcast Replay
+      </a>
+      <label class="match-select">
+        <span>試合・クリップ</span>
+        <select id="match-select" aria-label="試合・クリップ" disabled></select>
+      </label>
+    </div>
+  </header>
+
+  <main>
+    <div class="match-heading">
+      <div>
+        <div class="match-meta"><span id="competition"></span><span id="date"></span></div>
+        <h1 id="match-title">試合を読み込み中…</h1>
+      </div>
+      <a id="source-badge" class="source-badge" target="_blank" rel="noopener" hidden></a>
+    </div>
+    <p id="fatal-error" class="error" role="alert" hidden></p>
+
+    <div id="workspace" class="workspace" hidden>
+      <section class="replay-card" id="replay-card" aria-label="試合リプレイ">
+        <div class="scoreboard">
+          <div class="score-team"><span class="team-token home" id="home-code"></span><div><strong id="home-name"></strong><span id="home-shape" class="shape-label"></span></div></div>
+          <div class="score-center">
+            <span id="score" class="score">0 : 0</span>
+            <span id="period" class="period">前半</span>
+          </div>
+          <div class="score-team away-team"><div><strong id="away-name"></strong><span id="away-shape" class="shape-label"></span></div><span class="team-token away" id="away-code"></span></div>
+        </div>
+
+        <div class="view-pair" id="view-pair">
+          <section id="video-section" class="video-section" aria-label="入力映像">
+            <div class="video-top"><h2>入力映像</h2><p id="video-clock"></p></div>
+            <div id="video-placeholder" class="video-placeholder">
+              <p>解析に使った動画を選ぶと、地図と同じ時刻に再生します。</p>
+              <label class="video-pick">動画を選ぶ<input id="local-video" type="file" accept="video/*,.webm,.mkv" aria-label="解析に使った動画を選ぶ"></label>
+            </div>
+            <video id="broadcast-video" muted playsinline preload="metadata" hidden></video>
+            <p id="video-feedback" class="video-feedback" role="status"></p>
+          </section>
+          <div id="pitch-wrap" class="pitch-wrap">
+          <div class="pitch-top">
+            <div class="clock-plate"><span id="clock">00:00</span><span id="match-state" class="match-state">一時停止</span></div>
+            <button id="fullscreen" class="pitch-action" type="button" title="ピッチを全画面表示" aria-label="ピッチを全画面表示">⛶</button>
+          </div>
+          <div class="pitch-graphics">
+            <canvas id="pitch" role="img" aria-label="選手とボールを真上から見たピッチ"></canvas>
+            <p id="pitch-status" class="pitch-status" aria-live="polite" hidden></p>
+          </div>
+          <div class="pitch-bottom">
+            <div class="map-legend">
+              <span><i class="legend-home"></i><span id="legend-home"></span></span>
+              <span><i class="legend-away"></i><span id="legend-away"></span></span>
+              <span id="ball-legend"><i class="legend-ball"></i>ボール</span>
+              <span id="official-legend"><i class="legend-official"></i>審判</span>
+              <span id="unknown-legend" hidden><i class="legend-unknown"></i>所属不明</span>
+            </div>
+            <span id="pitch-size" class="pitch-size"></span>
+          </div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <div class="transport">
+            <button id="back" class="control-button small" type="button" aria-label="10秒戻る" title="10秒戻る">−10</button>
+            <button id="play" class="play-button" type="button" aria-label="再生"><span class="play-icon" aria-hidden="true"></span></button>
+            <button id="forward" class="control-button small" type="button" aria-label="10秒進む" title="10秒進む">+10</button>
+            <label class="speed"><span class="sr-only">再生速度</span><select id="speed"><option value="0.5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
+          </div>
+          <div class="timeline">
+            <div class="timeline-times"><span id="timeline-time">00:00</span><span id="timeline-total"></span></div>
+            <div class="timeline-track">
+              <div id="timeline-markers" class="timeline-markers" aria-hidden="true"></div>
+              <input id="seek" type="range" min="0" value="0" step="1" aria-label="リプレイの位置">
+            </div>
+            <div id="timeline-labels" class="timeline-labels"></div>
+          </div>
+        </div>
+        <div class="replay-options">
+          <label><input id="numbers" type="checkbox" checked> 背番号</label>
+          <label id="estimated-option" hidden><input id="estimated" type="checkbox" checked> 推定位置</label>
+          <label id="clock-option" hidden><input id="effective" type="checkbox"> 実プレー時計</label>
+          <span id="possession"></span>
+        </div>
+      </section>
+
+      <aside class="details-card" aria-label="試合詳細">
+        <div class="tabs" role="tablist" aria-label="試合詳細">
+          <button id="events-tab" role="tab" type="button" aria-selected="true" aria-controls="events-panel">タイムライン</button>
+          <button id="players-tab" role="tab" type="button" aria-selected="false" aria-controls="players-panel" tabindex="-1">選手トラック</button>
+        </div>
+        <div id="events-panel" class="tab-panel" role="tabpanel" aria-labelledby="events-tab">
+          <div id="event-filters" class="filters" aria-label="イベントの種類"></div>
+          <div id="event-list" class="event-list"></div>
+        </div>
+        <div id="players-panel" class="tab-panel" role="tabpanel" aria-labelledby="players-tab" hidden>
+          <div id="player-filters" class="filters" aria-label="チーム"></div>
+          <div id="player-list" class="player-list"></div>
+        </div>
+      </aside>
+    </div>
+    <div id="data-note" class="data-note" hidden><p id="data-description"></p><a id="source-license" target="_blank" rel="noopener" hidden></a><a id="broadcast-source" target="_blank" rel="noopener" hidden>放送クリップの入手先</a></div>
+    <details id="inference-summary" class="inference-summary" hidden>
+      <summary>推論情報</summary>
+      <p id="model-summary"></p>
+      <a id="run-report" target="_blank" rel="noopener">推論ログを開く</a>
+    </details>
+  </main>
+</body>
+</html>
